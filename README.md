@@ -1,2 +1,20 @@
-# file-manege-
-file
+# CineNova — Android
+
+Native Android rebuild based on [`adriyanmimu-tech/moviebox-mobile-apk`](https://github.com/adriyanmimu-tech/moviebox-mobile-apk/tree/beb71a94aac6d12af440089343e5794de2328bc2). This replaces the previous file organizer. The upstream web app and deployment workflows are not part of this Android project.
+
+## Features
+
+- Browse and search the catalog, open title details and play available streams.
+- Resume playback, browse watch history and manage saved titles and offline downloads.
+- **Smart Watchlist:** in **Me → My List**, search locally by title, sort by save date or title, and open a title directly from the results. The controls and empty-results message support English and Bangla. No subscription or network connection is needed for these controls.
+- Android mobile and TV build profiles, plus picture-in-picture where supported.
+
+## Build the APK
+
+Use JDK 17 and Android SDK Platform 36.1. If your authorized catalog provider requires a key, copy `.env.example` to `.env` and set `CINEPULSE_API_KEY`. Values compiled into the APK are visible to clients; do not put server-only credentials there. Supply your own `app/google-services.json` if you want Firebase features; it is not required for the debug build. Catalog, playback and download availability depend on configured providers and content rights.
+
+```sh
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Install `app/build/outputs/apk/debug/app-debug.apk` or download the `CineNova-debug` artifact after the **Android APK** GitHub Actions workflow succeeds. For TV, set `APP_PLATFORM=TV` before building. Production signing is separate: configure `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` for the release build (key alias `upload`). Do not commit signing files or credentials.
