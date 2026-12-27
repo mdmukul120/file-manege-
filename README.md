@@ -1,8 +1,11 @@
-# CineNova — Android
+# Mukul Flix — Android
 
 Native Android rebuild based on [`adriyanmimu-tech/moviebox-mobile-apk`](https://github.com/adriyanmimu-tech/moviebox-mobile-apk/tree/beb71a94aac6d12af440089343e5794de2328bc2). This replaces the previous file organizer. The upstream web app and deployment workflows are not part of this Android project.
 
 ## Features
+
+- The home feed includes a Discover shelf from the four Class6 catalog providers. Normal submitted searches query those providers alongside the original catalog; Class6 rows are metadata previews. No account or in-app update flow is required.
+- Developer: Mukul Ahmed.
 
 - Browse and search the catalog, open title details and play available streams.
 - Resume playback, browse watch history and manage saved titles and offline downloads.
@@ -17,7 +20,7 @@ Use JDK 17 and Android SDK Platform 36. If your authorized catalog provider requ
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Install `app/build/outputs/apk/debug/app-debug.apk` or download the `CineNova-debug` artifact after the **Android APK** GitHub Actions workflow succeeds. For TV, set `APP_PLATFORM=TV` before building. Production signing is separate: configure `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` for the release build (key alias `upload`). Do not commit signing files or credentials.
+Install `app/build/outputs/apk/debug/app-debug.apk` or download the `Mukul-Flix-debug` artifact after the **Android APK** GitHub Actions workflow succeeds. For TV, set `APP_PLATFORM=TV` before building. Production signing is separate: configure `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` for the release build (key alias `upload`). Do not commit signing files or credentials.
 
 The standalone debug APK has a separate package ID so it can coexist with the
 upstream APK even when signed with a different key. It does not migrate upstream

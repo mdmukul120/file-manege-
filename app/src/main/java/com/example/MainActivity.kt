@@ -109,9 +109,7 @@ import com.example.data.remote.RemoteConfigRepository
 import com.example.ui.components.CineNovaLaunchSplash
 import com.example.ui.components.CinedorNavDestination
 import com.example.ui.components.CinedorPremium3DNavBar
-import com.example.ui.components.MaintenanceOverlayScreen
 import com.example.ui.components.PipPlaybackBridge
-import com.example.ui.components.SecretControlBottomSheet
 import com.example.ui.components.isAndroidTvDevice
 import com.example.ui.components.tvFocusHighlight
 import com.example.ui.screens.DetailPlayerScreen
@@ -489,8 +487,6 @@ fun CinedorMainShell(
     val historyState by viewModel.historyState.collectAsStateWithLifecycle()
     val remindersState by viewModel.remindersState.collectAsStateWithLifecycle()
     val downloads by viewModel.downloadsState.collectAsStateWithLifecycle()
-    val apiStatus by viewModel.apiStatus.collectAsStateWithLifecycle()
-    val isDualSiteActive by viewModel.isDualSiteActive.collectAsStateWithLifecycle()
     val staffState by viewModel.staffState.collectAsStateWithLifecycle()
     val remoteConfigState by viewModel.remoteConfigState.collectAsStateWithLifecycle()
 
@@ -501,7 +497,6 @@ fun CinedorMainShell(
     val history = (historyState as? UiState.Success)?.data.orEmpty()
     val reminders = (remindersState as? UiState.Success)?.data.orEmpty()
     val activeDownloadCount = remember(downloads) { downloads.count { it.isActive } }
-    val readyOfflineCount = remember(downloads) { downloads.count { it.status == DownloadStatus.COMPLETED } }
     val liveRecommendations = remember(homeState.feedState) {
         val feed = (homeState.feedState as? UiState.Success)?.data
         if (feed == null) {
@@ -540,8 +535,6 @@ fun CinedorMainShell(
         if (isTvDevice) onSplashFinished()
     }
     var isShortsFullScreen by remember { mutableStateOf(false) }
-    var showSecretControl by remember { mutableStateOf(false) }
-    var bypassMaintenanceForOffline by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val shellHaptics = LocalHapticFeedback.current
     val initialTvNavFocusRequester = remember { FocusRequester() }
@@ -698,36 +691,6 @@ fun CinedorMainShell(
     }
 
     val remoteConfig = remoteConfigState.config
-    if (remoteConfig.maintenanceMode && !bypassMaintenanceForOffline) {
-        MaintenanceOverlayScreen(
-            config = remoteConfig,
-            isRefreshing = remoteConfigState.isLoading,
-            readyOfflineCount = readyOfflineCount,
-            onRetry = { viewModel.refreshRemoteConfig(showToast = true) },
-            onOpenOfflineDownloads = {
-                bypassMaintenanceForOffline = true
-                currentTab = CinedorTab.DOWNLOADS
-            },
-            onOpenSecretControl = { showSecretControl = true }
-        )
-        if (showSecretControl) {
-            SecretControlBottomSheet(
-                preferences = preferences,
-                remoteState = remoteConfigState,
-                apiStatus = apiStatus,
-                isDualSiteActive = isDualSiteActive,
-                onDismiss = { showSecretControl = false },
-                onSyncRemoteConfig = { viewModel.refreshRemoteConfig(showToast = true) },
-                onUpdateRemoteConfigUrl = { viewModel.updateRemoteConfigUrl(it) },
-                onUpdateSource = { viewModel.updateSource(it) },
-                onFollowRemoteSource = { viewModel.followRemoteSource() },
-                onUpdateApiKey = { viewModel.updateCustomApiKey(it) },
-                onPingEngine = { viewModel.checkApiStatus() }
-            )
-        }
-        return
-    }
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -933,7 +896,6 @@ fun CinedorMainShell(
                                 onUpdateSubtitleScale = { viewModel.updateSubtitleScale(it) },
                                 supportLabel = remoteConfig.supportLabel,
                                 supportUrl = remoteConfig.supportUrl,
-                                onOpenSecretControl = { showSecretControl = true }
                             )
                             }
                         }
@@ -1050,19 +1012,5 @@ fun CinedorMainShell(
         }
     }
 
-    if (showSecretControl) {
-        SecretControlBottomSheet(
-            preferences = preferences,
-            remoteState = remoteConfigState,
-            apiStatus = apiStatus,
-            isDualSiteActive = isDualSiteActive,
-            onDismiss = { showSecretControl = false },
-            onSyncRemoteConfig = { viewModel.refreshRemoteConfig(showToast = true) },
-            onUpdateRemoteConfigUrl = { viewModel.updateRemoteConfigUrl(it) },
-            onUpdateSource = { viewModel.updateSource(it) },
-            onFollowRemoteSource = { viewModel.followRemoteSource() },
-            onUpdateApiKey = { viewModel.updateCustomApiKey(it) },
-            onPingEngine = { viewModel.checkApiStatus() }
-        )
-    }
+
 }

@@ -154,15 +154,12 @@ fun LibraryProfileScreen(
     onUpdateSubtitleScale: (Float) -> Unit = {},
     supportLabel: String = "",
     supportUrl: String = "",
-    onOpenSecretControl: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val appName = stringResource(R.string.app_name)
     var activeSheet by remember { mutableStateOf(MeSheetType.NONE) }
-    var secretTapCount by remember { mutableIntStateOf(0) }
-    var lastSecretTapMs by remember { mutableLongStateOf(0L) }
 
     val readyDownloadsCount = remember(downloads) { downloads.count { it.status == DownloadStatus.COMPLETED } }
     val activeDownloadsCount = remember(downloads) { downloads.count { it.isActive } }
@@ -219,21 +216,7 @@ fun LibraryProfileScreen(
                         CineNovaBrandMark(
                             size = 46.dp,
                             showContainer = false,
-                            modifier = Modifier
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    val now = System.currentTimeMillis()
-                                    secretTapCount = if (now - lastSecretTapMs <= 2500L) secretTapCount + 1 else 1
-                                    lastSecretTapMs = now
-                                    if (secretTapCount >= 7) {
-                                        secretTapCount = 0
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onOpenSecretControl()
-                                    }
-                                }
-                                .testTag("me_brand_logo")
+                            modifier = Modifier                                .testTag("me_brand_logo")
                         )
                         Column {
                             Text(
