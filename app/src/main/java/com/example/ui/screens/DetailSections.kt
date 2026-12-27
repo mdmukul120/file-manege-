@@ -468,7 +468,7 @@ internal fun DetailHeaderMetaSection(
                         else -> stringResource(R.string.detail_download)
                     }
                     PremiumActionPill(
-                        icon = if (isDownloadDone) CinedorIcons.DownloadDone else CinedorIcons.CrownFilled,
+                        icon = if (isDownloadDone) CinedorIcons.DownloadDone else CinedorIcons.Download,
                         label = dlLabel,
                         active = isDownloadDone || isDownloadActive,
                         compact = true,
@@ -1065,30 +1065,6 @@ internal fun DetailResourcesSection(
                             color = if (selected) BrandEmerald else TextSecondary
                         )
                         if (epDownloaded) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(5.dp)
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(BrandEmerald)
-                            )
-                        } else if (!selected && ep.episode >= 3) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .clip(RoundedCornerShape(topEnd = 8.dp, bottomStart = 6.dp))
-                                    .background(Color(0xFFF5DE96))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = CinedorIcons.CrownFilled,
-                                    contentDescription = null,
-                                    tint = Color(0xFF1A1508),
-                                    modifier = Modifier.size(10.dp)
-                                )
-                            }
                         }
                     }
                 }
@@ -1434,7 +1410,7 @@ internal fun FloatingDownloadCta(
                 }
                 else -> {
                     Icon(
-                        imageVector = CinedorIcons.CrownFilled,
+                        imageVector = CinedorIcons.Download,
                         contentDescription = "Download video",
                         tint = VipGoldOnPill,
                         modifier = Modifier.size(20.dp)

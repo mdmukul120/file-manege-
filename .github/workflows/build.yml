@@ -43,11 +43,11 @@ jobs:
           "${tools%/*}/aapt" dump badging "$apk" > apk-info.txt
           grep -F "package: name='com.aistudio.cinepulse.kxmrvq.standalone'" apk-info.txt
           grep -F "sdkVersion:'24'" apk-info.txt
-          cp "$apk" MovieBox-Standalone.apk
+          cp "$apk" Mukul-Flix.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: CineNova-debug
-          path: MovieBox-Standalone.apk
+          name: Mukul-Flix-debug
+          path: Mukul-Flix.apk
           if-no-files-found: error
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
@@ -60,12 +60,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: CineNova-debug
+          name: Mukul-Flix-debug
       - name: Publish standalone APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "moviebox-standalone-${GITHUB_RUN_ID}" MovieBox-Standalone.apk \
+          gh release create "moviebox-standalone-${GITHUB_RUN_ID}" Mukul-Flix.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "MovieBox Standalone (Android debug build)" \
+            --title "Mukul Flix (Android debug build)" \
             --notes "Direct APK download for Android 7.0 and newer. Installs separately from the upstream MovieBox package; existing app data is not migrated. This APK is debug-signed."

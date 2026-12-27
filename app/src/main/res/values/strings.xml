@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MovieBox</string>
+    <string name="app_name">Mukul Flix</string>
     <string name="app_tagline">Cinema Streaming &amp; Offline Vault</string>
 
     <!-- Bottom Navigation -->
@@ -75,7 +75,7 @@
     <string name="vault_recommended">For You</string>
 
     <!-- Profile / Library -->
-    <string name="library_header_title">MovieBox</string>
+    <string name="library_header_title">Mukul Flix</string>
     <string name="library_local_badge">Local Vault • Free HD</string>
     <string name="me_watched">Watched</string>
     <string name="me_watch_history">Watch History</string>

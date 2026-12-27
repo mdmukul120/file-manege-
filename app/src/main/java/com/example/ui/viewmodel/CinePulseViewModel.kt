@@ -1,5 +1,9 @@
 package com.example.ui.viewmodel
 
+import com.example.data.remote.loadClass6Titles
+import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
+
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -43,7 +47,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -57,7 +60,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -165,7 +167,6 @@ class CinePulseViewModel(
                 _isDualSiteActive.value = prefs.source == ContentSource.ALL || apiClient.isApiKeyConfigured
                 if (!initialized) {
                     initialized = true
-                    refreshRemoteConfig(showToast = false, prefsOverride = prefs)
                     loadHome(forceRefresh = false, prefsOverride = prefs)
                     launch {
                         // Let Home hero & first visible posters warm up before fetching Explore charts
@@ -258,40 +259,6 @@ class CinePulseViewModel(
 
     fun dismissRemoteNotice() {
         _remoteConfigState.update { it.copy(noticeDismissed = true) }
-    }
-
-    fun dismissUpdateDialog() {
-        _remoteConfigState.update { it.copy(updateDismissed = true) }
-    }
-
-    fun checkForAppUpdates() {
-        remoteConfigJob?.cancel()
-        remoteConfigJob = viewModelScope.launch {
-            _remoteConfigState.update { it.copy(isLoading = true) }
-            val result = remoteConfigRepository.fetchConfig(preferences.value.remoteConfigUrl)
-            _remoteConfigState.update { prev ->
-                val nextConfig = if (result.isLiveSuccess) result.config else prev.config
-                val noticeChanged = prev.config.noticeMessage != result.config.noticeMessage ||
-                    prev.config.noticeTitle != result.config.noticeTitle
-                prev.copy(
-                    config = nextConfig,
-                    isLoading = false,
-                    isLiveSynced = result.isLiveSuccess,
-                    lastSyncedAtMs = if (result.isLiveSuccess) result.fetchedAtMs else prev.lastSyncedAtMs,
-                    activeUrl = result.resolvedUrl,
-                    lastError = result.errorMessage,
-                    noticeDismissed = if (noticeChanged) false else prev.noticeDismissed,
-                    updateDismissed = if (result.isLiveSuccess && result.config.hasUpdateAvailable) false else prev.updateDismissed
-                )
-            }
-            emitToast(
-                when {
-                    !result.isLiveSuccess -> "Couldn't check for updates (${result.errorMessage ?: "Network error"})"
-                    result.config.hasUpdateAvailable -> "New update v${result.config.latestVersionName} available!"
-                    else -> "MovieBox v${BuildConfig.VERSION_NAME} is up to date"
-                }
-            )
-        }
     }
 
     fun updateCustomApiKey(key: String) {
@@ -426,74 +393,15 @@ class CinePulseViewModel(
                     )
                 }
             }
+            launch {
+                val titles = loadClass6Titles(refresh = forceRefresh)
+                _homeState.update { it.copy(class6Titles = titles) }
+            }
             try {
-                supervisorScope {
-                    val updatesJob = launch {
-                        val updates = runCatching { apiClient.getUpdates24h(prefs.source, prefs.safeMode) }
-                            .getOrDefault(emptyList())
-                        _homeState.update { it.copy(updates24h = updates) }
-                    }
-                    val feed = apiClient.getHome(prefs.source, prefs.language, prefs.safeMode, forceRefresh)
-                    _homeState.update {
-                        it.copy(
-                            feedState = UiState.Success(feed),
-                            discoverMoreItems = emptyList(),
-                            discoverMorePage = 1,
-                            canLoadMoreDiscover = true,
-                            isLoadingDiscoverMore = false
-                        )
-                    }
-                    // If Server 2 (MovieLinkBD) timed out during cold fast load, merge it silently in background
-                    val mlbdSupplementJob = launch {
-                        val enriched = runCatching {
-                            apiClient.enrichHomeFeedWithMovieLinkBd(
-                                baseFeed = feed,
-                                source = prefs.source,
-                                language = prefs.language,
-                                safeMode = prefs.safeMode
-                            )
-                        }.getOrNull()
-                        if (enriched != null) {
-                            _homeState.update { cur ->
-                                val currentData = (cur.feedState as? UiState.Success)?.data
-                                if (currentData != null) cur.copy(feedState = UiState.Success(enriched)) else cur
-                            }
-                        }
-                    }
-                    // Load extra curated shelves gently AFTER visible hero & posters finish loading, batched to avoid scroll jank
-                    curatedShelvesJob?.cancel()
-                    curatedShelvesJob = viewModelScope.launch {
-                        delay(800L)
-                        val streamed = mutableListOf<com.example.data.model.HomeSection>()
-                        var lastEmitMs = 0L
-                        runCatching {
-                            apiClient.fetchCuratedHomeShelves(
-                                source = prefs.source,
-                                safeMode = prefs.safeMode,
-                                lang = prefs.language.code,
-                                onShelfReady = { shelf ->
-                                    streamed.add(shelf)
-                                    val nowMs = System.currentTimeMillis()
-                                    if (streamed.size == 1 || nowMs - lastEmitMs >= 650L) {
-                                        lastEmitMs = nowMs
-                                        val snapshot = streamed.toList()
-                                        _homeState.update { cur -> cur.copy(curatedShelves = snapshot) }
-                                    }
-                                }
-                            )
-                        }
-                        if (streamed.isNotEmpty()) {
-                            val finalSnapshot = streamed.toList()
-                            _homeState.update { cur -> cur.copy(curatedShelves = finalSnapshot) }
-                        }
-                    }
-                    // Pre-warm top Hero Banner item streams + CDN DNS silently after feed renders so tapping Play starts instantly
-                    val heroCandidate = feed.banners.firstOrNull() ?: feed.trendingItems.firstOrNull()
-                    if (heroCandidate != null) {
-                        schedulePrewarmMediaItem(heroCandidate, initialDelayMs = 1_400L)
-                    }
-                    updatesJob.join()
-                    mlbdSupplementJob.join()
+                val feed = apiClient.getHome(prefs.source, prefs.language, prefs.safeMode, forceRefresh)
+                _homeState.update {
+                    it.copy(feedState = UiState.Success(feed), discoverMoreItems = emptyList(), discoverMorePage = 1,
+                        canLoadMoreDiscover = true, isLoadingDiscoverMore = false)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1096,30 +1004,29 @@ class CinePulseViewModel(
             val prefs = preferences.value
             val activeScope = _exploreState.value.searchScope
             try {
-                val results = when (activeScope) {
-                    "YOUTUBE" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = false)
-                    "YOUTUBE_NEW" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = true)
-                    else -> {
-                        val excludeYt = activeScope == "MOVIES"
-                        fun filterScope(items: List<MediaItem>): List<MediaItem> =
-                            if (!excludeYt) items
-                            else items.filterNot { it.source.equals("youtube", ignoreCase = true) || it.id.startsWith("yt_") }
-
-                        val raw = apiClient.searchProgressive(q, 1, prefs.source, prefs.safeMode, prefs.language.code) { partial ->
-                            val scopedPartial = filterScope(partial)
-                            if (scopedPartial.isNotEmpty()) {
-                                _exploreState.update { cur ->
-                                    if (cur.query == q && cur.hasSubmittedSearch) {
-                                        cur.copy(
-                                            itemsState = UiState.Success(scopedPartial),
-                                            canLoadMore = scopedPartial.size >= 8
-                                        )
-                                    } else cur
+                val results = supervisorScope {
+                    val supplemental = async {
+                        if (activeScope.startsWith("YOUTUBE")) emptyList() else loadClass6Titles(q.take(100))
+                    }
+                    val original = try {
+                        when (activeScope) {
+                            "YOUTUBE" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = false)
+                            "YOUTUBE_NEW" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = true)
+                            else -> apiClient.searchProgressive(q, 1, prefs.source, prefs.safeMode, prefs.language.code) { partial ->
+                                val visible = if (activeScope == "MOVIES") partial.filterNot { it.source.equals("youtube", true) || it.id.startsWith("yt_") } else partial
+                                if (visible.isNotEmpty()) _exploreState.update { current ->
+                                    if (current.query == q && current.hasSubmittedSearch) current.copy(itemsState = UiState.Success(visible)) else current
                                 }
+                            }.let { items ->
+                                if (activeScope == "MOVIES") items.filterNot { it.source.equals("youtube", true) || it.id.startsWith("yt_") } else items
                             }
                         }
-                        filterScope(raw)
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (failure: Exception) {
+                        if (supplemental.await().isEmpty()) throw failure
+                        emptyList()
                     }
+                    (original + supplemental.await()).distinctBy { it.title.trim().lowercase(java.util.Locale.ROOT) }
                 }
                 _exploreState.update {
                     it.copy(

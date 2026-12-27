@@ -20,6 +20,7 @@ sealed interface UiState<out T> {
 
 data class HomeUiState(
     val selectedTab: String = "All",
+    val class6Titles: List<MediaItem> = emptyList(),
     val feedState: UiState<HomeFeed> = UiState.Loading,
     val filteredItems: List<MediaItem> = emptyList(),
     val isCategoryLoading: Boolean = false,

@@ -19,10 +19,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 
-/**
- * Realistic 3D glossy MovieBox Play-Filmstrip + Download Arrow emblem.
- * Matches the official MovieBox APK app icon across Top Bar, Launch Splash, Profile, and dialogs.
- */
 @Composable
 fun CineNovaBrandMark(
     size: Dp = 34.dp,
@@ -45,8 +41,8 @@ fun CineNovaBrandMark(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.moviebox_logo_real),
-            contentDescription = "MovieBox",
+            painter = painterResource(id = R.drawable.mukul_flix_mark),
+            contentDescription = "Mukul Flix",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()

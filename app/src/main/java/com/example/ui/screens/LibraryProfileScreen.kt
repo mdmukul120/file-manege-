@@ -154,9 +154,6 @@ fun LibraryProfileScreen(
     onUpdateSubtitleScale: (Float) -> Unit = {},
     supportLabel: String = "",
     supportUrl: String = "",
-    isCheckingUpdate: Boolean = false,
-    hasUpdateAvailable: Boolean = false,
-    onCheckForUpdates: () -> Unit = {},
     onOpenSecretControl: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -256,7 +253,7 @@ fun LibraryProfileScreen(
                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "Free HD Vault • v${BuildConfig.VERSION_NAME}",
+                                    text = "v${BuildConfig.VERSION_NAME}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     color = TextSecondary
                                 )
@@ -320,147 +317,7 @@ fun LibraryProfileScreen(
                     )
                 }
 
-                // Warm Cream-Gold Premium TV Pro Showcase Banner (exact video 00:29–00:31 match — 100% Free)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFFF9E3AE), Color(0xFFECC87C), Color(0xFFC89C52))
-                            )
-                        )
-                        .clickable(onClick = onCheckForUpdates)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0x263B2608)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = CinedorIcons.CrownFilled,
-                                    contentDescription = null,
-                                    tint = Color(0xFF3B2608),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Premium TV Pro",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 16.5.sp
-                                    ),
-                                    color = Color(0xFF3B2608)
-                                )
-                                Text(
-                                    text = "Unlimited Free HD • No Ads • Offline Vault",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.5.sp
-                                    ),
-                                    color = Color(0xFF5A3E15),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color(0xFF3B2608))
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    isCheckingUpdate -> "Checking…"
-                                    hasUpdateAvailable -> "Update"
-                                    else -> "Active"
-                                },
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
-                                ),
-                                color = Color(0xFFFDE6B0)
-                            )
-                        }
-                    }
-                }
-
-                // MovieBox Rewards Center Dark-Amber Banner (video 00:29–00:30)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF2A2217), Color(0xFF1E1C1A), Color(0xFF1A1C22))
-                            )
-                        )
-                        .border(0.7.dp, Color(0x33C89C52), RoundedCornerShape(12.dp))
-                        .clickable { activeSheet = MeSheetType.SETTINGS }
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x2EC89C52)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = CinedorIcons.CrownFilled,
-                                contentDescription = null,
-                                tint = Color(0xFFF5C563),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Rewards Center",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                ),
-                                color = Color(0xFFF5D080)
-                            )
-                            Text(
-                                text = "Win big Prizes & Personalize Feed!",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                                color = Color(0xFFB8A582),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Color(0xFFB8A582),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Text("Developer · Mukul Ahmed", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             }
         }
 
@@ -764,25 +621,6 @@ fun LibraryProfileScreen(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
 
-                    CleanMeRow(
-                        icon = CinedorIcons.SystemUpdate,
-                        title = stringResource(R.string.check_for_updates),
-                        trailingText = when {
-                            isCheckingUpdate -> stringResource(R.string.checking_updates)
-                            hasUpdateAvailable -> null
-                            else -> "v${BuildConfig.VERSION_NAME}"
-                        },
-                        statusPill = if (hasUpdateAvailable && !isCheckingUpdate) {
-                            stringResource(R.string.update_badge_new)
-                        } else {
-                            null
-                        },
-                        statusPillBg = HotBadgeRed,
-                        statusPillFg = Color.White,
-                        onClick = onCheckForUpdates,
-                        testTag = "me_check_updates_row"
-                    )
-
                     HorizontalDivider(
                         color = GlassSoftRim,
                         thickness = 0.7.dp,
@@ -842,77 +680,7 @@ fun LibraryProfileScreen(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
 
-                    CleanMeRow(
-                        icon = CinedorIcons.ShareForward,
-                        title = stringResource(R.string.me_share_app, appName),
-                        trailingText = null,
-                        onClick = {
-                            val shareLink = supportUrl.ifBlank {
-                                "https://adriyanmimu-tech.github.io/CineNova-Releases/"
-                            }
-                            val shareText = "Watch HD movies, series, Bangla natok & anime on $appName:\n$shareLink"
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Share $appName"))
-                            }.onFailure {
-                                Toast.makeText(context, "Unable to open share sheet", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        testTag = "me_share_row"
-                    )
                 }
-            }
-        }
-
-        // Bottom Footer with MovieBox Emerald action link
-        item(key = "me_footer_link") {
-            val footerLink = supportUrl.ifBlank { "$appName v${BuildConfig.VERSION_NAME}" }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (supportUrl.isNotBlank()) "Official website: $footerLink" else "Official app: $appName v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = if (supportUrl.isNotBlank()) "Copy link" else "Share link",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
-                    ),
-                    color = BrandEmerald,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            if (supportUrl.isNotBlank()) {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText(appName, supportUrl))
-                                Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
-                            } else {
-                                runCatching {
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "Watch HD movies, series & shorts on $appName!")
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "Share $appName"))
-                                }
-                            }
-                        }
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                        .testTag("me_footer_action")
-                )
             }
         }
     }

@@ -629,8 +629,17 @@ fun HomeScreen(
                     bottom = 88.dp
                 )
             ) {
-                item(key = "class6_catalog") {
-                    Class6CatalogEntry(Modifier.padding(start = 16.dp, end = 16.dp, top = if (overlayHeroTopBar) 64.dp else 6.dp))
+                if (homeState.selectedTab == "All" && homeState.class6Titles.isNotEmpty()) {
+                    item(key = "home_discover_titles") {
+                        Column(Modifier.padding(top = if (overlayHeroTopBar) 64.dp else 12.dp)) {
+                            Text("Discover", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(homeState.class6Titles, key = { it.id }) { media ->
+                                    PosterCard(item = media, onClick = { onOpenMedia(media) })
+                                }
+                            }
+                        }
+                    }
                 }
                 when (val feedState = homeState.feedState) {
                     is UiState.Loading -> {
@@ -640,7 +649,7 @@ fun HomeScreen(
                     }
 
                 is UiState.Error -> {
-                    item(key = "home_error") {
+                    if (homeState.class6Titles.isEmpty()) item(key = "home_error") {
                         Spacer(modifier = Modifier.height(24.dp))
                         ApiErrorOrKeyCard(
                             message = feedState.message,

@@ -15,8 +15,8 @@ android {
     applicationId = "com.aistudio.cinepulse.kxmrvq"
     minSdk = 24
     targetSdk = 36
-    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
-    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1"
+    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 3
+    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.2"
     val appPlatform = System.getenv("APP_PLATFORM")?.trim()?.uppercase()
       ?.takeIf { it in setOf("MOBILE", "TV", "AUTO") } ?: "MOBILE"
     buildConfigField("String", "APP_PLATFORM", "\"$appPlatform\"")

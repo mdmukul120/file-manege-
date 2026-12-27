@@ -52,6 +52,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -109,7 +111,6 @@ import com.example.ui.components.CinedorNavDestination
 import com.example.ui.components.CinedorPremium3DNavBar
 import com.example.ui.components.MaintenanceOverlayScreen
 import com.example.ui.components.PipPlaybackBridge
-import com.example.ui.components.RemoteUpdateDialog
 import com.example.ui.components.SecretControlBottomSheet
 import com.example.ui.components.isAndroidTvDevice
 import com.example.ui.components.tvFocusHighlight
@@ -519,6 +520,15 @@ fun CinedorMainShell(
         reelThumb?.ifBlank { null } ?: homeThumb
     }
 
+    var catalogPreview by remember { mutableStateOf<MediaItem?>(null) }
+    val openTitle: (MediaItem) -> Unit = { media ->
+        if (media.source.startsWith("class6:")) catalogPreview = media else viewModel.openMediaDetail(media)
+    }
+    catalogPreview?.let { media ->
+        AlertDialog(onDismissRequest = { catalogPreview = null }, title = { Text(media.title) },
+            text = { Text(listOf(media.source.substringAfter(':'), media.year, media.description).filter(String::isNotBlank).joinToString("\n\n")) },
+            confirmButton = { TextButton(onClick = { catalogPreview = null }) { Text("Close") } })
+    }
     var currentTab by rememberSaveable { mutableStateOf(CinedorTab.HOME) }
     LaunchedEffect(currentTab) {
         CineNovaAnalytics.logTabView(currentTab.name)
@@ -608,7 +618,6 @@ fun CinedorMainShell(
         } else if (wasOffline) {
             wasOffline = false
             viewModel.loadHome(forceRefresh = true)
-            viewModel.refreshRemoteConfig(showToast = false)
         }
     }
 
@@ -755,7 +764,7 @@ fun CinedorMainShell(
                             containerColor = ObsidianBackground,
                             contentColor = TextPrimary
                         ) {
-                            CinedorTab.entries.forEach { tab ->
+                            CinedorTab.entries.filterNot { it == CinedorTab.REELS }.forEach { tab ->
                                 val selected = currentTab == tab
                                 val tabLabel = stringResource(tab.labelRes)
                                 NavigationRailItem(
@@ -809,7 +818,7 @@ fun CinedorMainShell(
                                 onSelectTab = { viewModel.selectHomeTab(it) },
                                 onCycleSource = { viewModel.updateSource(it) },
                                 onOpenSearch = { currentTab = CinedorTab.EXPLORE },
-                                onOpenMedia = { viewModel.openMediaDetail(it) },
+                                onOpenMedia = openTitle,
                                 onResumeHistory = { entry ->
                                     viewModel.openMediaDetail(
                                         item = entry.toMediaItem(),
@@ -856,7 +865,7 @@ fun CinedorMainShell(
                                 onSelectSearchScope = { viewModel.setExploreSearchScope(it) },
                                 onUpdateFilter = { cat, genre, yr -> viewModel.updateFilter(cat, genre, yr) },
                                 onLoadMore = { viewModel.loadFilteredCatalog(reset = false) },
-                                onOpenMedia = { viewModel.openMediaDetail(it) },
+                                onOpenMedia = openTitle,
                                 onRetry = { viewModel.loadFilteredCatalog(reset = true) }
                             )
 
@@ -884,7 +893,7 @@ fun CinedorMainShell(
                                 onDeleteDownload = { viewModel.deleteOfflineDownload(it) },
                                 onClearAllDownloads = { viewModel.clearAllDownloads() },
                                 onExploreClick = { currentTab = CinedorTab.EXPLORE },
-                                onOpenMedia = { viewModel.openMediaDetail(it) }
+                                onOpenMedia = openTitle
                             )
 
                             CinedorTab.ME -> LibraryProfileScreen(
@@ -893,7 +902,7 @@ fun CinedorMainShell(
                                 history = history,
                                 reminders = reminders,
                                 downloads = downloads,
-                                onOpenMedia = { viewModel.openMediaDetail(it) },
+                                onOpenMedia = openTitle,
                                 onOpenDownloadsTab = { currentTab = CinedorTab.DOWNLOADS },
                                 onResumeHistory = { entry ->
                                     viewModel.openMediaDetail(
@@ -924,9 +933,6 @@ fun CinedorMainShell(
                                 onUpdateSubtitleScale = { viewModel.updateSubtitleScale(it) },
                                 supportLabel = remoteConfig.supportLabel,
                                 supportUrl = remoteConfig.supportUrl,
-                                isCheckingUpdate = remoteConfigState.isLoading,
-                                hasUpdateAvailable = remoteConfig.hasUpdateAvailable,
-                                onCheckForUpdates = { viewModel.checkForAppUpdates() },
                                 onOpenSecretControl = { showSecretControl = true }
                             )
                             }
@@ -1017,7 +1023,7 @@ fun CinedorMainShell(
                         currentDestination = activeDestination,
                         shortsThumbUrl = shortsThumbUrl,
                         activeDownloadCount = activeDownloadCount,
-                        showMeBadge = remoteConfig.hasUpdateAvailable || reminders.isNotEmpty(),
+                        showMeBadge = reminders.isNotEmpty(),
                         onSelectDestination = { dest ->
                             shellHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             currentTab = when (dest) {
@@ -1042,13 +1048,6 @@ fun CinedorMainShell(
                 }
             )
         }
-    }
-
-    if (remoteConfig.hasUpdateAvailable && (remoteConfig.forceUpdate || !remoteConfigState.updateDismissed)) {
-        RemoteUpdateDialog(
-            config = remoteConfig,
-            onDismiss = { viewModel.dismissUpdateDialog() }
-        )
     }
 
     if (showSecretControl) {

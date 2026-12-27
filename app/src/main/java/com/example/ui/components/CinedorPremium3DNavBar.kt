@@ -126,17 +126,6 @@ fun CinedorPremium3DNavBar(
             )
 
             MovieBoxNavItem(
-                destination = CinedorNavDestination.REELS,
-                selectedIcon = CinedorIcons.CrownFilled,
-                unselectedIcon = CinedorIcons.CrownOutlined,
-                selected = currentDestination == CinedorNavDestination.REELS,
-                badgeCount = 0,
-                showDotBadge = false,
-                onClick = { onSelectDestination(CinedorNavDestination.REELS) },
-                modifier = Modifier.weight(1f)
-            )
-
-            MovieBoxNavItem(
                 destination = CinedorNavDestination.DOWNLOADS,
                 selectedIcon = CinedorIcons.DownloadSquareFilled,
                 unselectedIcon = CinedorIcons.DownloadSquareOutlined,
