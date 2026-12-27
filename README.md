@@ -11,7 +11,7 @@ Native Android rebuild based on [`adriyanmimu-tech/moviebox-mobile-apk`](https:/
 
 ## Build the APK
 
-Use JDK 17 and Android SDK Platform 36.1. If your authorized catalog provider requires a key, copy `.env.example` to `.env` and set `CINEPULSE_API_KEY`. Values compiled into the APK are visible to clients; do not put server-only credentials there. Supply your own `app/google-services.json` if you want Firebase features; it is not required for the debug build. Catalog, playback and download availability depend on configured providers and content rights.
+Use JDK 17 and Android SDK Platform 36. If your authorized catalog provider requires a key, copy `.env.example` to `.env` and set `CINEPULSE_API_KEY`. Values compiled into the APK are visible to clients; do not put server-only credentials there. Supply your own `app/google-services.json` if you want Firebase features; it is not required for the debug build. Catalog, playback and download availability depend on configured providers and content rights.
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug
