@@ -629,6 +629,9 @@ fun HomeScreen(
                     bottom = 88.dp
                 )
             ) {
+                item(key = "class6_catalog") {
+                    Class6CatalogEntry(Modifier.padding(start = 16.dp, end = 16.dp, top = if (overlayHeroTopBar) 64.dp else 6.dp))
+                }
                 when (val feedState = homeState.feedState) {
                     is UiState.Loading -> {
                         item(key = "loading_hero") {
