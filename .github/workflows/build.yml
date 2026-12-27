@@ -13,7 +13,19 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: test -f "$ANDROID_HOME/platforms/android-36/android.jar" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36'
-      - run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+      - name: Build and test APK
+        shell: bash
+        run: |
+          if ! ./gradlew testDebugUnitTest assembleDebug --no-daemon --console=plain > build.log 2>&1; then
+            cat build.log
+            while IFS= read -r line; do
+              line=${line//%/%25}
+              printf '%s%%0A' "$line"
+            done < <(tail -65 build.log) | sed 's/^/::error title=Gradle build failed::/'
+            echo
+            exit 1
+          fi
+          cat build.log
       - uses: actions/upload-artifact@v4
         with:
           name: CineNova-debug
