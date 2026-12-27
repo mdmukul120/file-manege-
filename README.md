@@ -18,3 +18,9 @@ Use JDK 17 and Android SDK Platform 36. If your authorized catalog provider requ
 ```
 
 Install `app/build/outputs/apk/debug/app-debug.apk` or download the `CineNova-debug` artifact after the **Android APK** GitHub Actions workflow succeeds. For TV, set `APP_PLATFORM=TV` before building. Production signing is separate: configure `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` for the release build (key alias `upload`). Do not commit signing files or credentials.
+
+The standalone debug APK has a separate package ID so it can coexist with the
+upstream APK even when signed with a different key. It does not migrate upstream
+app data. Android 7.0 or newer is required. A debug key generated on a CI runner
+is not a stable update key: a subsequent standalone build signed with a different
+key will require uninstalling the standalone app first, which deletes its data.

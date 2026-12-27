@@ -1,5 +1,13 @@
 name: Android APK
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a signed debug APK as a GitHub prerelease
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -26,10 +34,38 @@ jobs:
             exit 1
           fi
           cat build.log
+      - name: Verify APK signature and package
+        shell: bash
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$tools" verify --verbose --print-certs "$apk"
+          "${tools%/*}/aapt" dump badging "$apk" > apk-info.txt
+          grep -F "package: name='com.aistudio.cinepulse.kxmrvq.standalone'" apk-info.txt
+          grep -F "sdkVersion:'24'" apk-info.txt
+          cp "$apk" MovieBox-Standalone.apk
       - uses: actions/upload-artifact@v4
         with:
           name: CineNova-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: MovieBox-Standalone.apk
           if-no-files-found: error
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CineNova-debug
+      - name: Publish standalone APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "moviebox-standalone-${GITHUB_RUN_ID}" MovieBox-Standalone.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "MovieBox Standalone (Android debug build)" \
+            --notes "Direct APK download for Android 7.0 and newer. Installs separately from the upstream MovieBox package; existing app data is not migrated. This APK is debug-signed."
