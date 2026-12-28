@@ -1,10 +1,8 @@
-import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.google.services)
 }
 
 android {
@@ -15,8 +13,8 @@ android {
     applicationId = "com.aistudio.cinepulse.kxmrvq"
     minSdk = 24
     targetSdk = 36
-    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 3
-    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.2"
+    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 4
+    versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.3"
     val appPlatform = System.getenv("APP_PLATFORM")?.trim()?.uppercase()
       ?.takeIf { it in setOf("MOBILE", "TV", "AUTO") } ?: "MOBILE"
     buildConfigField("String", "APP_PLATFORM", "\"$appPlatform\"")
@@ -96,7 +94,6 @@ android {
   }
 }
 
-googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
 // Strip Compose inspector source strings and trace markers from bytecode for a smaller, faster release APK
 composeCompiler {
