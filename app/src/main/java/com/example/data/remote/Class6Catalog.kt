@@ -40,7 +40,7 @@ private suspend fun loadCatalog(source: Catalog, query: String, page: Int, refre
     val endpoint = when (source) {
         Catalog.FZMOVIES -> class6Url(if (searching) "search" else "movies", "q" to query, "category" to "2", "by" to "latest", "page" to page.toString())
         Catalog.ANIBOX -> class6Url("ab", "r" to if (searching) "api/v1/search" else "api/v1/catalog", "q" to query, "category" to "anime", "page" to page.toString())
-        Catalog.PORDAX -> class6Url("pordax", "action" to if (searching) "search" else "catalog", "provider" to "movielinkbd", "q" to query, "page" to page.toString())
+        Catalog.PORDAX -> class6Url("pordax", "action" to if (searching) "search" else "posts", "provider" to "movielinkbd", "q" to query, "page" to page.toString())
         Catalog.MOVIEFLIX -> class6Url("movieflix", "action" to if (searching) "search" else "recent", "q" to query, "page" to page.toString())
     }
     val key = endpoint.toString()
