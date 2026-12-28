@@ -458,7 +458,7 @@ fun CinedorMainShell(
                 val db = CinePulseDatabase.getInstance(app)
                 val libraryRepo = LocalLibraryRepository(db.libraryDao())
                 CinePulseViewModel(
-                    apiClient = Class6ApiClient(cacheDir = app.cacheDir),
+                    apiClient = Class6ApiClient(subtitleCacheDir = app.cacheDir),
                     libraryRepository = libraryRepo,
                     preferencesRepository = UserPreferencesRepository(app),
                     downloadManager = VideoDownloadManager(app, libraryRepo),
