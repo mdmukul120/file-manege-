@@ -364,7 +364,9 @@ class VideoDownloadManager(
                 val isHakunaCdn = record.streamUrl.contains(".hakunaymatata.com", ignoreCase = true) ||
                     record.streamUrl.contains(".aoneroom.com", ignoreCase = true)
 
-                val clients = if (isHakunaCdn) {
+                val clients = if (record.source.startsWith("class6:")) {
+                    listOf(com.example.data.remote.class6MediaClient)
+                } else if (isHakunaCdn) {
                     listOf(sharedMediaOkHttpClient, edgePopMediaOkHttpClient, h2MediaOkHttpClient)
                 } else {
                     listOf(sharedMediaOkHttpClient, h2MediaOkHttpClient)

@@ -52,8 +52,6 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -192,7 +190,7 @@ class MainActivity : ComponentActivity() {
                 sharedImageLoader?.let { return@synchronized it }
                 val appCtx = context.applicationContext
                 val isTv = appCtx.isAndroidTvDevice()
-                val imageOkHttp = OkHttpClient.Builder()
+                val imageOkHttp = com.example.data.remote.class6MediaClient.newBuilder()
                     .dispatcher(
                         Dispatcher().apply {
                             maxRequests = if (isTv) 12 else 24
@@ -200,7 +198,6 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                     .connectionPool(com.example.data.remote.CineNovaNetworkEngine.sharedConnectionPool)
-                    .dns(com.example.data.remote.CineNovaNetworkEngine.dohDns)
                     .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
                     .connectTimeout(4, TimeUnit.SECONDS)
                     .readTimeout(8, TimeUnit.SECONDS)

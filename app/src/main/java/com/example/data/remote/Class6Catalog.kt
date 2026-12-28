@@ -271,3 +271,26 @@ private fun parseClass6Captions(root: Any): List<CaptionTrack> {
     scan(root, 0)
     return captions.distinctBy { it.url }
 }
+
+/** Separate media transport: credentials from a catalog response are never attached. */
+internal val class6MediaClient: OkHttpClient by lazy {
+    OkHttpClient.Builder().followSslRedirects(false).proxy(java.net.Proxy.NO_PROXY)
+        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(18, TimeUnit.SECONDS)
+        .dns(object : okhttp3.Dns {
+            override fun lookup(hostname: String): List<java.net.InetAddress> = okhttp3.Dns.SYSTEM.lookup(hostname).filter { ip ->
+                val bytes = ip.address.map { it.toInt() and 255 }
+                !ip.isAnyLocalAddress && !ip.isLoopbackAddress && !ip.isLinkLocalAddress &&
+                    !ip.isSiteLocalAddress && !ip.isMulticastAddress &&
+                    if (bytes.size == 4) bytes[0] in 1..223 && !(bytes[0] == 100 && bytes[1] in 64..127)
+                    else bytes[0] and 0xe0 == 0x20
+            }.ifEmpty { throw java.net.UnknownHostException("No public media address") }
+        })
+        .addInterceptor { chain ->
+            if (publicHttps(chain.request().url.toString()) == null) throw IOException("Invalid media origin")
+            chain.proceed(chain.request())
+        }
+        .addNetworkInterceptor { chain ->
+            if (publicHttps(chain.request().url.toString()) == null) throw IOException("Invalid media origin")
+            chain.proceed(chain.request())
+        }.build()
+}
