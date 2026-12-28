@@ -1,6 +1,6 @@
 package com.example.data.remote
 
-import com.example.data.model.MediaItem
+import com.example.data.model.*
 import com.example.data.model.MediaCategoryType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -58,7 +58,7 @@ private suspend fun loadCatalog(source: Catalog, query: String, page: Int, refre
                         fun field(vararg names: String) = names.firstNotNullOfOrNull { (node.opt(it) as? String)?.trim()?.takeIf(String::isNotEmpty) }
                         val ref = when (source) {
                             Catalog.FZMOVIES, Catalog.ANIBOX -> field("id", "slug", "subject_id")
-                            Catalog.PORDAX -> field("link", "path")?.takeIf { it.startsWith("/movie/") || it.startsWith("/series/") }
+                            Catalog.PORDAX -> field("link", "path")?.takeIf { listOf("/movie/", "/series/", "/drama/", "/anime/").any(it::startsWith) }
                             Catalog.MOVIEFLIX -> field("detailUrl", "link")?.let { raw ->
                                 if (raw.startsWith("/") && !raw.startsWith("//")) raw else raw.toHttpUrlOrNull()?.takeIf { it.isHttps && it.host == "movieflix-bd.ai.studio" }?.encodedPath
                             }
@@ -70,7 +70,17 @@ private suspend fun loadCatalog(source: Catalog, query: String, page: Int, refre
                             title = title, posterUrl = image.orEmpty(), source = "class6:${source.label}",
                             year = node.optString("year").takeIf { it.matches(Regex("[0-9]{4}")) }.orEmpty(),
                             description = field("description", "synopsis", "plot", "overview").orEmpty().take(2500),
-                            mediaType = if (source == Catalog.ANIBOX) MediaCategoryType.ANIME else MediaCategoryType.MOVIE,
+                            mediaType = when {
+                                node.optString("type").equals("ANIME", true) || ref.startsWith("/anime/") -> MediaCategoryType.ANIME
+                                node.optString("type").equals("SERIES", true) || ref.startsWith("/series/") -> MediaCategoryType.SERIES
+                                ref.startsWith("/drama/") -> MediaCategoryType.DRAMA
+                                else -> MediaCategoryType.MOVIE
+                            },
+                            languageBadge = field("language", "languageBadge").orEmpty(),
+                            qualityBadge = field("quality").orEmpty(),
+                            genres = node.optJSONArray("genres")?.let { genres ->
+                                (0 until minOf(genres.length(), 12)).mapNotNull { genres.opt(it) as? String }
+                            } ?: field("genres", "genre")?.split(',')?.map(String::trim).orEmpty(),
                             hasResource = true
                         ))
                         for (name in listOf("data", "results", "items", "movies", "anime", "categories", "sections", "entries", "list", "catalog", "moviebox", "anilist", "animes", "hianime")) scan(node.opt(name), depth + 1)
@@ -86,7 +96,7 @@ private suspend fun loadCatalog(source: Catalog, query: String, page: Int, refre
 
 
 internal suspend fun loadClass6Titles(
-    query: String = "", refresh: Boolean = false, onPartial: (List<MediaItem>) -> Unit = {}
+    query: String = "", refresh: Boolean = false, page: Int = 1, onPartial: suspend (List<MediaItem>) -> Unit = {}
 ): List<MediaItem> = supervisorScope {
     val completed = mutableMapOf<Catalog, List<MediaItem>>()
     fun merge(): List<MediaItem> {
@@ -97,7 +107,7 @@ internal suspend fun loadClass6Titles(
     val updates = kotlinx.coroutines.channels.Channel<Pair<Catalog, List<MediaItem>>>(Catalog.entries.size)
     Catalog.entries.forEach { source ->
         launch {
-            val rows = try { loadCatalog(source, query, 1, refresh).take(20) }
+            val rows = try { loadCatalog(source, query, page, refresh).take(20) }
                 catch (cancellation: CancellationException) { throw cancellation }
                 catch (_: Exception) { emptyList() }
             updates.send(source to rows)
@@ -172,20 +182,21 @@ internal fun parseClass6Streams(root: Any): List<Class6Stream> {
     return streams.values.toList()
 }
 
-internal suspend fun resolveClass6Streams(media: MediaItem, season: Int, episode: Int): List<Class6Stream> {
-    val ref = media.detailPath
+internal suspend fun resolveClass6Playback(media: MediaItem, season: Int, episode: Int): Pair<List<Class6Stream>, List<CaptionTrack>> {
+    val ref = media.class6Ref()
     require(ref.isNotBlank() && ref.length <= 512)
     val endpoint = when (media.source) {
         "class6:FzMovies" -> class6Url("links", "slug" to ref)
         "class6:AniBox" -> class6Url("ab", "r" to "api/v1/stream", "id" to ref, "season" to season.toString(), "episode" to episode.toString())
         "class6:PordaX" -> class6Url("pordax", "action" to "meta", "provider" to "movielinkbd", "link" to ref)
         "class6:MovieFlix" -> class6Url("movieflix", "action" to "links", "link" to ref)
-        else -> return emptyList()
+        else -> return emptyList<Class6Stream>() to emptyList()
     }
     val root = requestClass6(endpoint)
     val direct = parseClass6Streams(root)
-    if (direct.isNotEmpty() || media.source != "class6:PordaX") return direct
-    val linkList = (root as? JSONObject)?.optJSONArray("linkList") ?: return emptyList()
+    val captions = parseClass6Captions(root)
+    if (direct.isNotEmpty() || media.source != "class6:PordaX") return direct to captions
+    val linkList = (root as? JSONObject)?.optJSONArray("linkList") ?: return emptyList<Class6Stream>() to captions
     return supervisorScope {
         (0 until minOf(linkList.length(), 4)).map { index -> async {
             try {
@@ -195,5 +206,68 @@ internal suspend fun resolveClass6Streams(media: MediaItem, season: Int, episode
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { emptyList() }
         } }.awaitAll().flatten().distinctBy { it.url }
+    } to captions
+}
+
+internal fun MediaItem.class6Ref(): String =
+    if (id.startsWith("class6:")) id.split(':', limit = 3).getOrElse(2) { "" } else ""
+
+internal suspend fun getClass6Detail(media: MediaItem): MediaDetail {
+    val ref = media.class6Ref()
+    val endpoint = when (media.source) {
+        "class6:FzMovies" -> class6Url("movie", "slug" to ref)
+        "class6:AniBox" -> class6Url("ab", "r" to "api/v1/details", "id" to ref)
+        "class6:PordaX" -> class6Url("pordax", "action" to "meta", "provider" to "movielinkbd", "link" to ref)
+        "class6:MovieFlix" -> class6Url("movieflix", "action" to "detail", "link" to ref)
+        else -> return MediaDetail(media, synopsis = media.description)
     }
+    val root = try { requestClass6(endpoint) as? JSONObject }
+    catch (e: CancellationException) { throw e }
+    catch (_: Exception) { null }
+    val detail = root?.optJSONObject("detail") ?: root?.optJSONObject("data") ?: root?.optJSONObject("meta") ?: root
+    fun text(obj: JSONObject?, vararg keys: String) = keys.firstNotNullOfOrNull { (obj?.opt(it) as? String)?.takeIf(String::isNotBlank) }.orEmpty()
+    fun objects(values: JSONArray?) = (0 until minOf(values?.length() ?: 0, 300)).mapNotNull { values?.optJSONObject(it) }
+    fun episodes(values: JSONArray?, season: Int) = objects(values).mapNotNull { ep ->
+        val n = ep.optInt("episode", ep.optInt("episodeNumber", ep.optInt("number", 0)))
+        if (n < 1) null else EpisodeInfo(season, n, text(ep, "title", "name").ifBlank { "Episode $n" },
+            publicHttps(text(ep, "image", "thumbnail", "thumbnailUrl"))?.toString().orEmpty())
+    }.distinctBy { it.episode }
+    val seasonList = objects(root?.optJSONArray("seasons") ?: detail?.optJSONArray("seasons")).mapIndexed { index, season ->
+        val n = season.optInt("seasonNumber", season.optInt("season", season.optInt("number", index + 1))).coerceAtLeast(1)
+        SeasonInfo(n, text(season, "title", "name").ifBlank { "Season $n" }, episodes(season.optJSONArray("episodes"), n))
+    }.filter { it.episodes.isNotEmpty() }.ifEmpty {
+        episodes(detail?.optJSONArray("episodes"), 1).takeIf { it.isNotEmpty() }?.let { listOf(SeasonInfo(1, "Season 1", it)) }.orEmpty()
+    }
+    val cast = objects(detail?.optJSONArray("cast")).take(24).mapNotNull { person ->
+        val name = text(person, "name", "title")
+        name.takeIf(String::isNotBlank)?.let { CastMember(text(person, "id").ifBlank { name }, name,
+            text(person, "role", "character"), publicHttps(text(person, "avatarUrl", "photo", "image"))?.toString().orEmpty()) }
+    }
+    return MediaDetail(media.copy(mediaType = if (seasonList.isNotEmpty()) MediaCategoryType.SERIES else media.mediaType),
+        synopsis = text(detail, "synopsis", "overview", "description", "storyline").ifBlank { media.description }.take(3500),
+        cast = cast, seasons = seasonList, seasonCount = seasonList.size, captions = parseClass6Captions(root ?: JSONObject()))
+}
+
+private fun parseClass6Captions(root: Any): List<CaptionTrack> {
+    val captions = mutableListOf<CaptionTrack>()
+    fun scan(node: Any?, depth: Int) {
+        if (depth > 5 || captions.size >= 30) return
+        when (node) {
+            is JSONObject -> {
+                for (key in listOf("captions", "subtitles", "tracks")) {
+                    val array = node.optJSONArray(key) ?: continue
+                    for (i in 0 until minOf(array.length(), 30)) {
+                        val track = array.optJSONObject(i) ?: continue
+                        val url = listOf("url", "file", "src", "link").firstNotNullOfOrNull { publicHttps(track.optString(it)) } ?: continue
+                        val lang = track.optString("language", track.optString("lang", track.optString("srclang", "und")))
+                        captions += CaptionTrack("class6-caption-${captions.size}", lang, track.optString("label", lang), url.toString())
+                    }
+                }
+                for (key in listOf("data", "result", "detail", "streams", "sources")) scan(node.opt(key), depth + 1)
+            }
+            is JSONArray -> for (i in 0 until minOf(node.length(), 30)) scan(node.opt(i), depth + 1)
+        }
+    }
+    scan(root, 0)
+    return captions.distinctBy { it.url }
 }

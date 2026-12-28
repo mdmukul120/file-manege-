@@ -103,7 +103,7 @@ import com.example.data.local.UserPreferencesRepository
 import com.example.data.local.VideoDownloadManager
 import com.example.data.local.sanitizeLocalDocId
 import com.example.data.model.MediaItem
-import com.example.data.remote.CinePulseApiClient
+import com.example.data.remote.Class6ApiClient
 import com.example.data.remote.MovieBoxDirectClient
 import com.example.data.remote.RemoteConfigRepository
 import com.example.ui.components.CineNovaLaunchSplash
@@ -221,12 +221,6 @@ class MainActivity : ComponentActivity() {
                             req.header("Referer", MovieBoxDirectClient.DEFAULT_REFERER)
                         } else if (host.contains("movielinkbd")) {
                             req.header("Referer", "https://${orig.url.host}/")
-                        }
-                        if (host.contains("inepulse-edge.siamvai9474737.workers.dev")) {
-                            val activeKey = CinePulseApiClient.currentActiveApiKey
-                            if (activeKey.isNotBlank()) {
-                                req.header("x-api-key", activeKey)
-                            }
                         }
                         chain.proceed(req.build())
                     }
@@ -391,7 +385,6 @@ class MainActivity : ComponentActivity() {
         Coil.setImageLoader(loader)
 
         // Initialize crash-safe Firebase Analytics (Realtime online & install tracking)
-        CineNovaAnalytics.initialize(applicationContext)
 
         // Schedule periodic New Hit Movie / New Bangla Natok / Broadcast notifications
         ContentAlertScheduler.ensureNotificationChannel(applicationContext)
@@ -468,7 +461,7 @@ fun CinedorMainShell(
                 val db = CinePulseDatabase.getInstance(app)
                 val libraryRepo = LocalLibraryRepository(db.libraryDao())
                 CinePulseViewModel(
-                    apiClient = CinePulseApiClient(cacheDir = app.cacheDir),
+                    apiClient = Class6ApiClient(cacheDir = app.cacheDir),
                     libraryRepository = libraryRepo,
                     preferencesRepository = UserPreferencesRepository(app),
                     downloadManager = VideoDownloadManager(app, libraryRepo),
@@ -515,15 +508,6 @@ fun CinedorMainShell(
         reelThumb?.ifBlank { null } ?: homeThumb
     }
 
-    var catalogPreview by remember { mutableStateOf<MediaItem?>(null) }
-    val openTitle: (MediaItem) -> Unit = { media ->
-        if (media.source.startsWith("class6:")) catalogPreview = media else viewModel.openMediaDetail(media)
-    }
-    catalogPreview?.let { media ->
-        AlertDialog(onDismissRequest = { catalogPreview = null }, title = { Text(media.title) },
-            text = { Text(listOf(media.source.substringAfter(':'), media.year, media.description).filter(String::isNotBlank).joinToString("\n\n")) },
-            confirmButton = { TextButton(onClick = { catalogPreview = null }) { Text("Close") } })
-    }
     var currentTab by rememberSaveable { mutableStateOf(CinedorTab.HOME) }
     LaunchedEffect(currentTab) {
         CineNovaAnalytics.logTabView(currentTab.name)
@@ -781,7 +765,7 @@ fun CinedorMainShell(
                                 onSelectTab = { viewModel.selectHomeTab(it) },
                                 onCycleSource = { viewModel.updateSource(it) },
                                 onOpenSearch = { currentTab = CinedorTab.EXPLORE },
-                                onOpenMedia = openTitle,
+                                onOpenMedia = { viewModel.openMediaDetail(it) },
                                 onResumeHistory = { entry ->
                                     viewModel.openMediaDetail(
                                         item = entry.toMediaItem(),
@@ -828,7 +812,7 @@ fun CinedorMainShell(
                                 onSelectSearchScope = { viewModel.setExploreSearchScope(it) },
                                 onUpdateFilter = { cat, genre, yr -> viewModel.updateFilter(cat, genre, yr) },
                                 onLoadMore = { viewModel.loadFilteredCatalog(reset = false) },
-                                onOpenMedia = openTitle,
+                                onOpenMedia = { viewModel.openMediaDetail(it) },
                                 onRetry = { viewModel.loadFilteredCatalog(reset = true) }
                             )
 
@@ -856,7 +840,7 @@ fun CinedorMainShell(
                                 onDeleteDownload = { viewModel.deleteOfflineDownload(it) },
                                 onClearAllDownloads = { viewModel.clearAllDownloads() },
                                 onExploreClick = { currentTab = CinedorTab.EXPLORE },
-                                onOpenMedia = openTitle
+                                onOpenMedia = { viewModel.openMediaDetail(it) }
                             )
 
                             CinedorTab.ME -> LibraryProfileScreen(
@@ -865,7 +849,7 @@ fun CinedorMainShell(
                                 history = history,
                                 reminders = reminders,
                                 downloads = downloads,
-                                onOpenMedia = openTitle,
+                                onOpenMedia = { viewModel.openMediaDetail(it) },
                                 onOpenDownloadsTab = { currentTab = CinedorTab.DOWNLOADS },
                                 onResumeHistory = { entry ->
                                     viewModel.openMediaDetail(

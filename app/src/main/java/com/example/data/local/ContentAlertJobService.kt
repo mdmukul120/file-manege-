@@ -164,23 +164,6 @@ object ContentAlertScheduler {
         ensureNotificationChannel(context)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-        // 1. Check Admin Broadcast Notice from CineNova-Releases config.json (fires immediately once)
-        val remoteRes = runCatching { RemoteConfigRepository().fetchConfig("") }.getOrNull()
-        val cfg = remoteRes?.config
-        if (cfg != null && cfg.hasActiveNotice) {
-            val noticeSig = "${cfg.noticeTitle}|${cfg.noticeMessage}".hashCode().toString()
-            if (prefs.getString(KEY_LAST_NOTICE_SIG, "") != noticeSig) {
-                prefs.edit().putString(KEY_LAST_NOTICE_SIG, noticeSig).apply()
-                postContentNotification(
-                    context = context,
-                    notifId = 52001,
-                    title = cfg.noticeTitle.ifBlank { "CineNova Update" },
-                    body = cfg.noticeMessage
-                )
-                return
-            }
-        }
-
         val now = System.currentTimeMillis()
         val lastAuto = prefs.getLong(KEY_LAST_AUTO_ALERT_MS, 0L)
         if (respectCooldown && lastAuto > 0L && now - lastAuto < AUTO_ALERT_COOLDOWN_MS) {
@@ -188,8 +171,7 @@ object ContentAlertScheduler {
         }
 
         // 2. Check New Hit / Trending Movie
-        val trendingMovies = runCatching { MovieBoxDirectClient().getTrending(page = 1, lang = "en", safeMode = true) }
-            .getOrDefault(emptyList())
+        val trendingMovies = com.example.data.remote.loadClass6Titles()
         val topMovie = trendingMovies.firstOrNull { it.id.isNotBlank() && it.title.isNotBlank() }
         if (topMovie != null) {
             val lastMovieId = prefs.getString(KEY_LAST_MOVIE_ID, "").orEmpty()

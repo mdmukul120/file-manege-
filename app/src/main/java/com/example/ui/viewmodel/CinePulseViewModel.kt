@@ -1,6 +1,5 @@
 package com.example.ui.viewmodel
 
-import com.example.data.remote.loadClass6Titles
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
 
@@ -36,7 +35,7 @@ import com.example.data.model.StaffDetail
 import com.example.data.model.StreamOption
 import com.example.data.remote.BanglaSubtitleEngine
 import com.example.data.remote.CineNovaNetworkEngine
-import com.example.data.remote.CinePulseApiClient
+import com.example.data.remote.Class6ApiClient
 import com.example.data.remote.CinePulseApiException
 import com.example.data.remote.MovieBoxDirectClient
 import com.example.data.remote.RemoteConfigRepository
@@ -64,7 +63,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 class CinePulseViewModel(
-    private val apiClient: CinePulseApiClient,
+    private val apiClient: Class6ApiClient,
     private val libraryRepository: LocalLibraryRepository,
     private val preferencesRepository: UserPreferencesRepository,
     private val downloadManager: VideoDownloadManager,
@@ -392,10 +391,6 @@ class CinePulseViewModel(
                         subTabSeries = emptyList()
                     )
                 }
-            }
-            launch {
-                val titles = loadClass6Titles(refresh = forceRefresh)
-                _homeState.update { it.copy(class6Titles = titles) }
             }
             try {
                 val feed = apiClient.getHome(prefs.source, prefs.language, prefs.safeMode, forceRefresh)
@@ -953,32 +948,6 @@ class CinePulseViewModel(
             }
             return
         }
-        if (q.startsWith("http", ignoreCase = true) && q.contains("movielinkbd", ignoreCase = true)) {
-            val cleanUri = runCatching { Uri.parse(q) }.getOrNull()
-            val path = cleanUri?.path.orEmpty().trim()
-            val slug = path.trimEnd('/').substringAfterLast('/').ifBlank { q }
-            val mediaType = when {
-                path.contains("/series/", ignoreCase = true) || path.contains("/tv/", ignoreCase = true) ->
-                    MediaCategoryType.SERIES
-                path.contains("/anime/", ignoreCase = true) -> MediaCategoryType.ANIME
-                path.contains("/drama/", ignoreCase = true) -> MediaCategoryType.DRAMA
-                else -> MediaCategoryType.MOVIE
-            }
-            if (!apiClient.isApiKeyConfigured) {
-                emitToast("Direct link requires API key in Settings")
-                return
-            }
-            openMediaDetail(
-                MediaItem(
-                    id = slug,
-                    title = slug.replace('-', ' ').replace('_', ' '),
-                    mediaType = mediaType,
-                    source = "movielinkbd",
-                    detailPath = q
-                )
-            )
-            return
-        }
         suggestJob?.cancel()
         exploreCatalogJob?.cancel()
         CineNovaAnalytics.logSearch(q)
@@ -1004,29 +973,14 @@ class CinePulseViewModel(
             val prefs = preferences.value
             val activeScope = _exploreState.value.searchScope
             try {
-                val results = supervisorScope {
-                    val supplemental = async {
-                        if (activeScope.startsWith("YOUTUBE")) emptyList() else loadClass6Titles(q.take(100))
-                    }
-                    val original = try {
-                        when (activeScope) {
-                            "YOUTUBE" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = false)
-                            "YOUTUBE_NEW" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = true)
-                            else -> apiClient.searchProgressive(q, 1, prefs.source, prefs.safeMode, prefs.language.code) { partial ->
-                                val visible = if (activeScope == "MOVIES") partial.filterNot { it.source.equals("youtube", true) || it.id.startsWith("yt_") } else partial
-                                if (visible.isNotEmpty()) _exploreState.update { current ->
-                                    if (current.query == q && current.hasSubmittedSearch) current.copy(itemsState = UiState.Success(visible)) else current
-                                }
-                            }.let { items ->
-                                if (activeScope == "MOVIES") items.filterNot { it.source.equals("youtube", true) || it.id.startsWith("yt_") } else items
-                            }
+                val results = when (activeScope) {
+                    "YOUTUBE" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = false)
+                    "YOUTUBE_NEW" -> apiClient.searchYouTubeOnly(q, page = 1, sortByLatest = true)
+                    else -> apiClient.searchProgressive(q, 1, prefs.source, prefs.safeMode, prefs.language.code) { partial ->
+                        if (partial.isNotEmpty()) _exploreState.update { current ->
+                            if (current.query == q && current.hasSubmittedSearch) current.copy(itemsState = UiState.Success(partial)) else current
                         }
-                    } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (failure: Exception) {
-                        if (supplemental.await().isEmpty()) throw failure
-                        emptyList()
                     }
-                    (original + supplemental.await()).distinctBy { it.title.trim().lowercase(java.util.Locale.ROOT) }
                 }
                 _exploreState.update {
                     it.copy(
@@ -1323,7 +1277,6 @@ class CinePulseViewModel(
             emptyList()
         }
 
-        val activeKey = CinePulseApiClient.currentActiveApiKey
         return rawOptions
             .filter { it.url.startsWith("http", ignoreCase = true) }
             .distinctBy { it.url }
@@ -1331,9 +1284,6 @@ class CinePulseViewModel(
                 val headers = LinkedHashMap<String, String>(opt.headers).apply {
                     if (!containsKey("User-Agent")) {
                         put("User-Agent", MovieBoxDirectClient.CHROME_USER_AGENT)
-                    }
-                    if (opt.url.startsWith(CinePulseApiClient.BASE_URL, ignoreCase = true) && activeKey.isNotBlank()) {
-                        put("x-api-key", activeKey)
                     }
                 }
                 opt.copy(headers = headers)
@@ -1609,10 +1559,6 @@ class CinePulseViewModel(
                     effectiveDirectStreamUrl.contains("aoneroom.com", ignoreCase = true)
                 ) {
                     put("Referer", MovieBoxDirectClient.DEFAULT_REFERER)
-                }
-                val activeKey = CinePulseApiClient.currentActiveApiKey
-                if (effectiveDirectStreamUrl.startsWith(CinePulseApiClient.BASE_URL, ignoreCase = true) && activeKey.isNotBlank()) {
-                    put("x-api-key", activeKey)
                 }
             }
             val directOption = StreamOption(
@@ -1950,7 +1896,7 @@ class CinePulseViewModel(
                     .distinctBy { CineNovaNetworkEngine.extractHost(it.url).ifBlank { it.url } }
                     .take(3)
                 val probeCandidates = if (distinctHostTop.size >= 2) distinctHostTop else rankedStreams.take(2)
-                val selectedBest = if (probeCandidates.size >= 2) {
+                val selectedBest = if (item.source.startsWith("class6:")) rankedStreams.firstOrNull() else if (probeCandidates.size >= 2) {
                     ServerHealthScorer.probeFirstHealthyStream(probeCandidates, maxProbes = 3, timeoutMs = 1_800L)
                         ?: rankedStreams.firstOrNull()
                 } else {
@@ -1960,7 +1906,9 @@ class CinePulseViewModel(
                 }
                 if (activeDetailSeq != reqSeq) return@launch
 
-                val orderedCaptions = BanglaSubtitleEngine.orderCaptionsWithBengaliFirst(captions)
+                val orderedCaptions = BanglaSubtitleEngine.orderCaptionsWithBengaliFirst(captions.ifEmpty {
+                    (_detailState.value.detailState as? UiState.Success)?.data?.captions.orEmpty()
+                })
                 val initialAutoCap = if (!userDisabledCaptionForSession) {
                     orderedCaptions.firstOrNull { BanglaSubtitleEngine.isVerifiedAutoBanglaTrack(it) }
                 } else {

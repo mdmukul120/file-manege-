@@ -2,7 +2,7 @@
 
 Developer: Mukul Ahmed.
 
-Mukul Flix 1.3 uses `https://class6-api.vercel.app` as its only app-facing catalog and video resolution API. The launcher does not start the legacy MovieBox client. Browse and search on the home screen, open a title, tap **Find video sources**, and choose an available source. AniBox supports selecting a season and episode. Catalog entries and resolved videos depend on the provider; the native player opens supported direct HTTPS media, not web embeds. The app does not sign users in, check for app updates, or store resolved media URLs on disk.
+Mukul Flix 1.4 restores the original home, explore, detail/player and library screens. Class6 supplies the movie and series catalog, regular search, details, stream resolution and new-title alerts. The separately labeled YouTube feature remains independent. Existing local watchlist, history, downloads and playback settings are retained. Available episodes, subtitles and video qualities depend on Class6. Sections without an equivalent provider feed can be empty rather than calling the old MovieBox API.
 
 Build with JDK 17 and Android SDK Platform 36:
 
