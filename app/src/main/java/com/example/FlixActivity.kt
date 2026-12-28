@@ -60,15 +60,15 @@ class FlixActivity : ComponentActivity() {
 private val streamClient = OkHttpClient.Builder().followSslRedirects(false)
     .connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
     .proxy(java.net.Proxy.NO_PROXY)
-    .dns { host ->
-        Dns.SYSTEM.lookup(host).filter { ip ->
+    .dns(object : Dns {
+        override fun lookup(hostname: String): List<java.net.InetAddress> = Dns.SYSTEM.lookup(hostname).filter { ip ->
             val bytes = ip.address.map { it.toInt() and 255 }
             !ip.isAnyLocalAddress && !ip.isLoopbackAddress && !ip.isLinkLocalAddress &&
                 !ip.isSiteLocalAddress && !ip.isMulticastAddress &&
                 if (bytes.size == 4) bytes[0] in 1..223 && !(bytes[0] == 100 && bytes[1] in 64..127)
                 else bytes[0] and 0xe0 == 0x20
         }.ifEmpty { throw UnknownHostException("No public media address") }
-    }
+    })
     .addInterceptor { chain ->
         if (publicHttps(chain.request().url.toString()) == null) throw java.io.IOException("Invalid media origin")
         chain.proceed(chain.request())
