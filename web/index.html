@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta
+      name="description"
+      content="A private, backend-free AI chat demo that runs in your browser."
+    />
+    <title>Browser AI Chat</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">NO BACKEND · ON-DEVICE AI</p>
+          <h1>ব্রাউজার AI চ্যাট</h1>
+          <p class="subtitle" id="model-name">SmolLM2 · English (small)</p>
+        </div>
+        <span id="status-pill" class="status-pill" data-state="idle">Model লোড হয়নি</span>
+      </header>
+
+      <div class="model-picker">
+        <label for="model-select">Model</label>
+        <select id="model-select">
+          <option value="smollm">SmolLM2 · English (small)</option>
+          <option value="bangla">BanglaGPT-Pro · Bengali (large)</option>
+        </select>
+        <span>Model বদলালে page reload হবে</span>
+      </div>
+      <p id="model-warning" class="model-warning">
+        SmolLM2 প্রধানত English বোঝে; সেরা ফলাফলের জন্য English prompt দিন।
+      </p>
+
+      <section class="notice" aria-label="Important information">
+        <strong>প্রথমবার:</strong> model download হতে সময় লাগতে পারে। উত্তর ভুল হতে পারে—গুরুত্বপূর্ণ তথ্য
+        যাচাই করুন।
+      </section>
+
+      <p id="error-message" class="error-message" role="alert" hidden></p>
+
+      <section class="chat-panel" aria-label="AI chat">
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions">
+          <article class="message assistant">
+            <span class="message-label">AI</span>
+            <div class="message-content">
+              স্বাগতম! প্রথমে “Model লোড করুন” চাপুন। Model ready হলে আপনার prompt লিখুন।
+            </div>
+          </article>
+        </div>
+
+        <form id="chat-form" class="chat-form">
+          <label for="prompt">আপনার prompt</label>
+          <textarea
+            id="prompt"
+            name="prompt"
+            rows="3"
+            maxlength="2000"
+            placeholder="যেমন: Write a short poem about the moon."
+            autocomplete="off"
+          ></textarea>
+          <div class="form-meta">
+            <span id="model-status">Model লোড করতে হবে।</span>
+            <span>Enter = পাঠানো · Shift + Enter = নতুন লাইন</span>
+          </div>
+          <div class="actions">
+            <button id="load-model" class="button secondary" type="button">Model লোড করুন</button>
+            <button id="clear-chat" class="button ghost" type="button">Chat মুছুন</button>
+            <button id="send" class="button primary" type="submit" disabled>পাঠান</button>
+          </div>
+        </form>
+      </section>
+
+      <footer>
+        Backend/API key নেই · Prompt chat API-তে পাঠানো হয় না · প্রথম download পরে model browser-এ cached হয়
+      </footer>
+      <noscript>এই app চালাতে JavaScript enable করুন।</noscript>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
