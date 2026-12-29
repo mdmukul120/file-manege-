@@ -1,0 +1,81 @@
+name: Deploy PHP server to Vercel
+
+# GitHub -> Vercel automation:
+#   * push to main / arena/** touching server/**  -> deploy (needs VERCEL_TOKEN secret)
+#   * manual run with "sync_zip" ticked           -> download ZIP, update server/public/, deploy
+#   * weekly schedule                             -> same ZIP sync + deploy (auto-update)
+#
+# Required repository secrets (only for the Actions-driven deploy;
+# a Vercel Git integration connection does not need them):
+#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
+# Optional repository variable:
+#   SOURCE_ZIP_URL   direct link to YOUR backup zip (enables the sync steps)
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "server/**"
+      - "scripts/sync-zip-source.sh"
+      - ".github/workflows/vercel-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      sync_zip:
+        description: "Download SOURCE_ZIP_URL and update server/public/ before deploying"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC: check the ZIP for a newer version
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vercel-deploy
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync source from ZIP URL
+        id: sync
+        if: ${{ vars.SOURCE_ZIP_URL != '' && (github.event_name == 'schedule' || inputs.sync_zip) }}
+        env:
+          SOURCE_ZIP_URL: ${{ vars.SOURCE_ZIP_URL }}
+        run: bash scripts/sync-zip-source.sh
+
+      - name: Commit synced source back to the branch
+        if: ${{ steps.sync.outcome == 'success' && vars.SYNC_COMMIT_BACK == 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add server/public
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+          else
+            git commit -m "chore(server): sync source from zip [skip ci]"
+            git push
+          fi
+
+      - name: Deploy to Vercel (production)
+        if: ${{ secrets.VERCEL_TOKEN != '' }}
+        working-directory: server
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npm install -g vercel@latest
+          vercel pull --yes --environment=production
+          vercel build --prod
+          vercel deploy --prebuilt --prod
+
+      - name: Notice when Vercel token is not configured
+        if: ${{ secrets.VERCEL_TOKEN == '' }}
+        run: |
+          echo "::warning::VERCEL_TOKEN secret is not set, skipping Actions deploy."
+          echo "Either connect this repo to Vercel (Settings > Git) for automatic deploys,"
+          echo "or add VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID repository secrets."

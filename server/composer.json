@@ -1,0 +1,5 @@
+{
+    "name": "mdmukul120/rtsplays-server",
+    "description": "PHP backend served by FrankenPHP on Vercel (container runtime)",
+    "require": {}
+}
