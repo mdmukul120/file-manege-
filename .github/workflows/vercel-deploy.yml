@@ -42,7 +42,7 @@ jobs:
 
       - name: Sync source from ZIP URL
         id: sync
-        if: ${{ vars.SOURCE_ZIP_URL != '' && (github.event_name == 'schedule' || inputs.sync_zip) }}
+        if: ${{ vars.SOURCE_ZIP_URL != '' && (github.event_name == 'schedule' || github.event.inputs.sync_zip == 'true') }}
         env:
           SOURCE_ZIP_URL: ${{ vars.SOURCE_ZIP_URL }}
         run: bash scripts/sync-zip-source.sh
