@@ -74,7 +74,7 @@ jobs:
           vercel deploy --prebuilt --prod
 
       - name: Notice when Vercel token is not configured
-        if: ${{ secrets.VERCEL_TOKEN == '' }}
+        if: ${{ env.HAS_VERCEL_TOKEN != 'true' }}
         run: |
           echo "::warning::VERCEL_TOKEN secret is not set, skipping Actions deploy."
           echo "Either connect this repo to Vercel (Settings > Git) for automatic deploys,"
