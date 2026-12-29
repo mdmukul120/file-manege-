@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - master
+      - arena/ee1552fd-file-manege
 
 permissions:
   contents: read
