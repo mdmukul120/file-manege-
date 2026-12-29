@@ -2533,6 +2533,10 @@ class CinePulseViewModel(
     }
 
     fun startOfflineDownload(stream: StreamOption) {
+        if (stream.format == "EXTERNAL") {
+            emitToast("Offline download is not available for this provider's web player.")
+            return
+        }
         val current = _detailState.value
         val item = current.selectedItem ?: return
         val result = downloadManager.startDownload(

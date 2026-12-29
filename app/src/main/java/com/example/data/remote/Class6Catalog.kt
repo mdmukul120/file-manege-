@@ -27,6 +27,7 @@ import org.json.JSONTokener
 import java.util.concurrent.TimeUnit
 
 private enum class Catalog(val label: String) {
+    HDPLAY("HDPlay4u"), MOVIELINK("MovieLinkBD"), BANGLAPLEX("BanglaPlex"),
     FZMOVIES("FzMovies"), ANIBOX("AniBox"), PORDAX("PordaX"), MOVIEFLIX("MovieFlix")
 }
 
@@ -37,7 +38,11 @@ private val catalogCache = object : LinkedHashMap<String, Pair<Long, List<MediaI
 
 private suspend fun loadCatalog(source: Catalog, query: String, page: Int, refresh: Boolean): List<MediaItem> {
     val searching = query.isNotBlank()
+    if (source == Catalog.MOVIELINK && !searching && page > 1) return emptyList()
     val endpoint = when (source) {
+        Catalog.HDPLAY -> providerUrl(HD_HOST, listOf("api", "hd", "catalog"), "type" to "movie", "limit" to "20", "page" to page.toString(), "q" to query)
+        Catalog.MOVIELINK -> providerUrl(ML_HOST, listOf("api", if (searching) "search" else "home"), "page" to page.toString(), "q" to query)
+        Catalog.BANGLAPLEX -> providerUrl(BP_HOST, listOf("api", "movies"), "limit" to "20", "page" to page.toString(), "q" to query)
         Catalog.FZMOVIES -> class6Url(if (searching) "search" else "movies", "q" to query, "category" to "2", "by" to "latest", "page" to page.toString())
         Catalog.ANIBOX -> class6Url("ab", "r" to if (searching) "api/v1/search" else "api/v1/catalog", "q" to query, "category" to "anime", "page" to page.toString())
         Catalog.PORDAX -> class6Url("pordax", "action" to if (searching) "search" else "posts", "provider" to "movielinkbd", "q" to query, "page" to page.toString())
@@ -57,15 +62,18 @@ private suspend fun loadCatalog(source: Catalog, query: String, page: Int, refre
                     is JSONObject -> {
                         fun field(vararg names: String) = names.firstNotNullOfOrNull { (node.opt(it) as? String)?.trim()?.takeIf(String::isNotEmpty) }
                         val ref = when (source) {
-                            Catalog.FZMOVIES, Catalog.ANIBOX -> field("id", "slug", "subject_id")
-                            Catalog.PORDAX -> field("link", "path")?.takeIf { listOf("/movie/", "/series/", "/drama/", "/anime/").any(it::startsWith) }
+                            Catalog.HDPLAY -> field("key")?.takeIf { it.matches(providerKey) }
+                            Catalog.BANGLAPLEX -> field("slug")?.takeIf { it.matches(providerKey) }
+                            Catalog.ANIBOX -> field("subject_id", "id", "slug")
+                            Catalog.FZMOVIES -> field("id", "slug")
+                            Catalog.PORDAX, Catalog.MOVIELINK -> field("link", "path")?.takeIf { listOf("/movie/", "/series/", "/drama/", "/anime/").any(it::startsWith) }
                             Catalog.MOVIEFLIX -> field("detailUrl", "link")?.let { raw ->
                                 if (raw.startsWith("/") && !raw.startsWith("//")) raw else raw.toHttpUrlOrNull()?.takeIf { it.isHttps && it.host == "movieflix-bd.ai.studio" }?.encodedPath
                             }
                         }?.takeIf { it.length <= 512 }
                         val title = field("title", "name", "movieName", "animeTitle")
-                        val image = field("poster_small", "poster", "image", "thumbnail", "posterUrl", "imageUrl")?.let(::publicHttps)?.toString()
-                        if (title != null && !node.optBoolean("is_adult", false) && ref != null) found.add(MediaItem(
+                        val image = field("poster_small", "poster", "image", "thumbnail", "posterUrl", "imageUrl", "thumb")?.let(::publicHttps)?.toString()
+                        if (title != null && !node.optBoolean("is_adult", false) && !node.optString("type").equals("adult", true) && ref != null) found.add(MediaItem(
                             id = "class6:${source.name}:$ref", detailPath = ref,
                             title = title, posterUrl = image.orEmpty(), source = "class6:${source.label}",
                             year = node.optString("year").takeIf { it.matches(Regex("[0-9]{4}")) }.orEmpty(),
@@ -76,7 +84,7 @@ private suspend fun loadCatalog(source: Catalog, query: String, page: Int, refre
                                 ref.startsWith("/drama/") -> MediaCategoryType.DRAMA
                                 else -> MediaCategoryType.MOVIE
                             },
-                            languageBadge = field("language", "languageBadge").orEmpty(),
+                            languageBadge = field("language", "languageBadge", "langs").orEmpty(),
                             qualityBadge = field("quality").orEmpty(),
                             genres = node.optJSONArray("genres")?.let { genres ->
                                 (0 until minOf(genres.length(), 12)).mapNotNull { genres.opt(it) as? String }
@@ -140,7 +148,7 @@ private suspend fun requestClass6(url: HttpUrl): Any = suspendCancellableCorouti
                     check(body.contentLength() <= 1_500_000) { "Provider response too large" }
                     JSONTokener(body.string()).nextValue().also { json ->
                         check(json is JSONObject || json is JSONArray)
-                        if (json is JSONObject) check(json.optBoolean("success", true)) { "Provider unavailable" }
+                        if (json is JSONObject) check(json.optBoolean("success", true) && json.optBoolean("ok", true)) { "Provider unavailable" }
                     }
                 }
                 continuation.resume(root)
@@ -154,25 +162,36 @@ internal fun publicHttps(raw: String): HttpUrl? = raw.toHttpUrlOrNull()?.takeIf 
         '.' in it.host && it.host.last().isLetter() && !it.host.endsWith(".local") && !it.host.endsWith(".internal")
 }
 
-internal data class Class6Stream(val url: String, val label: String, val hls: Boolean, val dash: Boolean)
+internal data class Class6Stream(val url: String, val label: String, val hls: Boolean, val dash: Boolean, val headers: Map<String, String> = emptyMap())
 
-internal fun parseClass6Streams(root: Any): List<Class6Stream> {
+internal fun parseClass6Streams(root: Any, acceptHdHls: Boolean = false, acceptAniHeaders: Boolean = false): List<Class6Stream> {
     val streams = linkedMapOf<String, Class6Stream>()
     fun visit(node: Any?, depth: Int, parentQuality: String) {
         if (depth > 9 || streams.size >= 20) return
         when (node) {
             is JSONArray -> for (i in 0 until minOf(node.length(), 50)) visit(node.opt(i), depth + 1, parentQuality)
             is JSONObject -> {
-                val quality = node.optString("quality").takeIf { it.matches(Regex("(?i)([0-9]{3,4}p|4k|auto)")) } ?: parentQuality
+                val quality = node.optString("quality").trim().let { value ->
+                    when {
+                        value.matches(Regex("[0-9]{3,4}")) -> "${value}p"
+                        value.matches(Regex("(?i)([0-9]{3,4}p|4k|auto)(/[0-9]{3,4}p)*")) -> value
+                        else -> parentQuality
+                    }
+                }
                 val format = node.optString("type", node.optString("ext", node.optString("format"))).trimStart('.').lowercase(java.util.Locale.ROOT)
-                for (key in listOf("direct_url", "streamUrl", "stream_url", "downloadUrl", "file", "url", "link", "videoUrl", "playUrl")) {
+                for (key in (if (acceptHdHls) listOf("playback_url") else emptyList()) + listOf("direct_url", "streamUrl", "stream_url", "downloadUrl", "file", "url", "link", "videoUrl", "playUrl")) {
                     val url = publicHttps(node.optString(key)) ?: continue
+                    val providerHls = acceptHdHls && key == "playback_url" && url.host == "hdplay4u.vercel.app" && url.encodedPath == "/api/proxy"
+                    if (key == "playback_url" && !providerHls) continue
                     val ext = url.encodedPath.substringAfterLast('.').lowercase(java.util.Locale.ROOT)
                     val supported = setOf("mp4", "mkv", "webm", "m3u8", "mpd")
-                    if (ext !in supported && format !in supported + setOf("hls", "dash")) continue
+                    if (!providerHls && ext !in supported && format !in supported + setOf("hls", "dash")) continue
                     if (url.encodedPath.contains("/embed", ignoreCase = true)) continue
                     streams.putIfAbsent(url.toString(), Class6Stream(url.toString(), quality.ifBlank { "Video" },
-                        ext == "m3u8" || format in setOf("m3u8", "hls"), ext == "mpd" || format in setOf("mpd", "dash")))
+                        providerHls || ext == "m3u8" || format in setOf("m3u8", "hls"), ext == "mpd" || format in setOf("mpd", "dash"),
+                        if (acceptAniHeaders && (url.host.endsWith(".aoneroom.com") || url.host.endsWith(".hakunaymatata.com")))
+                            documentedAniHeaders(node.optJSONObject("headers") ?: (root as? JSONObject)?.optJSONObject("playbackHeaders"))
+                        else emptyMap()))
                 }
                 for (key in listOf("data", "result", "streams", "sources", "qualities", "files", "linkList", "servers", "directLinks", "links", "videos")) visit(node.opt(key), depth + 1, quality)
             }
@@ -185,15 +204,32 @@ internal fun parseClass6Streams(root: Any): List<Class6Stream> {
 internal suspend fun resolveClass6Playback(media: MediaItem, season: Int, episode: Int): Pair<List<Class6Stream>, List<CaptionTrack>> {
     val ref = media.class6Ref()
     require(ref.isNotBlank() && ref.length <= 512)
+    if (media.source == "class6:AniBox") {
+        val aniId = normalizeAniBoxId(ref)
+        val requested = season to episode
+        val positions = if (season == 0 && episode == 0) listOf(requested, 1 to 1) else listOf(requested)
+        var lastError: Exception? = null
+        for ((s, e) in positions) {
+            val endpoint = class6Url("ab", "r" to "api/v1/stream", "id" to aniId, "season" to s.toString(), "episode" to e.toString())
+            val root = try { requestClass6(endpoint) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (failed: Exception) { lastError = failed; continue }
+            val direct = parseClass6Streams(root, acceptAniHeaders = true)
+            if (direct.isNotEmpty()) return direct to parseClass6Captions(root)
+            lastError = null
+        }
+        lastError?.let { throw it }
+        return emptyList<Class6Stream>() to emptyList()
+    }
     val endpoint = when (media.source) {
+        "class6:HDPlay4u" -> providerUrl(HD_HOST, listOf("api", "hd", "stream", ref))
         "class6:FzMovies" -> class6Url("links", "slug" to ref)
-        "class6:AniBox" -> class6Url("ab", "r" to "api/v1/stream", "id" to ref, "season" to season.toString(), "episode" to episode.toString())
         "class6:PordaX" -> class6Url("pordax", "action" to "meta", "provider" to "movielinkbd", "link" to ref)
         "class6:MovieFlix" -> class6Url("movieflix", "action" to "links", "link" to ref)
         else -> return emptyList<Class6Stream>() to emptyList()
     }
     val root = requestClass6(endpoint)
-    val direct = parseClass6Streams(root)
+    val direct = parseClass6Streams(root, acceptHdHls = media.source == "class6:HDPlay4u")
     val captions = parseClass6Captions(root)
     if (direct.isNotEmpty() || media.source != "class6:PordaX") return direct to captions
     val linkList = (root as? JSONObject)?.optJSONArray("linkList") ?: return emptyList<Class6Stream>() to captions
@@ -215,8 +251,10 @@ internal fun MediaItem.class6Ref(): String =
 internal suspend fun getClass6Detail(media: MediaItem): MediaDetail {
     val ref = media.class6Ref()
     val endpoint = when (media.source) {
+        "class6:HDPlay4u" -> providerUrl(HD_HOST, listOf("api", "hd", "title", ref))
+        "class6:BanglaPlex" -> providerUrl(BP_HOST, listOf("api", "movie"), "slug" to ref)
         "class6:FzMovies" -> class6Url("movie", "slug" to ref)
-        "class6:AniBox" -> class6Url("ab", "r" to "api/v1/details", "id" to ref)
+        "class6:AniBox" -> class6Url("ab", "r" to "api/v1/details", "id" to normalizeAniBoxId(ref))
         "class6:PordaX" -> class6Url("pordax", "action" to "meta", "provider" to "movielinkbd", "link" to ref)
         "class6:MovieFlix" -> class6Url("movieflix", "action" to "detail", "link" to ref)
         else -> return MediaDetail(media, synopsis = media.description)
@@ -293,4 +331,34 @@ internal val class6MediaClient: OkHttpClient by lazy {
             if (publicHttps(chain.request().url.toString()) == null) throw IOException("Invalid media origin")
             chain.proceed(chain.request())
         }.build()
+}
+
+private const val HD_HOST = "https://movielinkbd-api-gateway.vercel.app"
+private const val ML_HOST = "https://movielinkbd-api-nine.vercel.app"
+private const val BP_HOST = "https://mukul-banglaplex-api.vercel.app"
+private val providerKey = Regex("[A-Za-z0-9_-]{1,160}")
+
+private fun providerUrl(origin: String, path: List<String>, vararg params: Pair<String, String>): HttpUrl =
+    origin.toHttpUrl().newBuilder().apply {
+        path.forEach { addPathSegment(it) }
+        params.filter { it.second.isNotBlank() }.forEach { (name, value) -> addQueryParameter(name, value) }
+    }.build()
+
+internal fun normalizeAniBoxId(ref: String): String =
+    ref.removePrefix("mb_").takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: ref
+
+private fun documentedAniHeaders(headers: JSONObject?): Map<String, String> = buildMap {
+    if (headers?.optString("Referer") == "https://movie-box.co/") put("Referer", "https://movie-box.co/")
+    if (headers?.optString("Origin") == "https://movie-box.co") put("Origin", "https://movie-box.co")
+}
+
+internal fun movieProviderPlayer(media: MediaItem, episode: Int): String? {
+    val ref = media.class6Ref()
+    return when (media.source) {
+        "class6:MovieLinkBD" -> ref.takeIf { it.matches(Regex("/(movie|series|drama|anime)/[A-Za-z0-9_-]{1,160}")) }?.let {
+            providerUrl(ML_HOST, listOf("api", "play"), "path" to it, "ep" to episode.takeIf { n -> n > 0 }?.toString().orEmpty())
+        }
+        "class6:BanglaPlex" -> ref.takeIf { it.matches(providerKey) }?.let { providerUrl(BP_HOST, listOf("watch", it)) }
+        else -> null
+    }?.toString()
 }

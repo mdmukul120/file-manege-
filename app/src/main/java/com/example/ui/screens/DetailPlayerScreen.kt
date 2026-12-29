@@ -328,7 +328,13 @@ fun DetailPlayerScreen(
                 }
             }
 
-            if (activeStream != null) {
+            if (activeStream?.format == "EXTERNAL") {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Button(onClick = {
+                        com.example.ui.components.openExternalHttpsUrl(context, activeStream.url)
+                    }) { Text("Open provider player") }
+                }
+            } else if (activeStream != null) {
                 val playerSubtitle = listOfNotNull(
                     (detailForTitle?.item ?: item).country.takeIf { it.isNotBlank() },
                     activeStream.quality.takeIf { it.isNotBlank() },

@@ -2,7 +2,9 @@
 
 Developer: Mukul Ahmed.
 
-Mukul Flix 1.4 restores the original home, explore, detail/player and library screens. Class6 supplies the movie and series catalog, regular search, details, stream resolution and new-title alerts. The separately labeled YouTube feature remains independent. Existing local watchlist, history, downloads and playback settings are retained. Available episodes, subtitles and video qualities depend on Class6. Sections without an equivalent provider feed can be empty rather than calling the old MovieBox API.
+Mukul Flix 1.5 keeps the original home, explore, detail/player and library screens. Class6 supplies the movie and series catalog, regular search, details, stream resolution and new-title alerts. The separately labeled YouTube feature remains independent. Existing local watchlist, history, downloads and playback settings are retained. Available episodes, subtitles and video qualities depend on Class6. Sections without an equivalent provider feed can be empty rather than calling the old MovieBox API.
+
+The movie catalog also queries HDPlay4u Gateway, MovieLinkBD and BanglaPlex. HDPlay4u provides native HLS; MovieLinkBD and BanglaPlex open their documented player in the browser and do not offer offline downloads through this integration. AniBox MovieBox-derived entries use their numeric subject ID rather than the catalog's prefixed ID when resolving playback.
 
 Build with JDK 17 and Android SDK Platform 36:
 

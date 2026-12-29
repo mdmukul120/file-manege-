@@ -869,7 +869,9 @@ fun CinePulseVideoPlayer(
             // Wrap HTTP factories in DefaultDataSource.Factory so local file:// and content:// .vtt subtitles
             // always load alongside https:// video streams!
             val rawDataSourceFactory: DataSource.Factory = if (stream.id.startsWith("class6-")) {
-                DefaultDataSource.Factory(context, OkHttpDataSource.Factory(com.example.data.remote.class6MediaClient))
+                val class6Headers = stream.headers.filterKeys { it in setOf("Origin", "Referer") }
+                DefaultDataSource.Factory(context, OkHttpDataSource.Factory(com.example.data.remote.class6MediaClient)
+                    .setUserAgent(activeProfile.userAgent).setDefaultRequestProperties(class6Headers))
             } else when (activeProfile.engine) {
                 TransportEngine.LOCAL_FILE -> {
                     DefaultDataSource.Factory(context)

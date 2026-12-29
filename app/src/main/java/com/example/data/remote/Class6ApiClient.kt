@@ -63,7 +63,7 @@ class Class6ApiClient(val subtitleCacheDir: File? = null) {
     suspend fun getHotSearch(safeMode: Boolean, lang: String = "en") = loadClass6Titles().take(8).map { it.title }
     suspend fun getCategories(safeMode: Boolean) = FilterOptions().categories.map { (key, label) -> CategoryChip(key, label, key) }
     suspend fun getFilterOptions(safeMode: Boolean, lang: String = "en") = FilterOptions(platforms =
-        listOf("fzmovies" to "FzMovies", "anibox" to "AniBox", "pordax" to "PordaX", "movieflix" to "MovieFlix"))
+        listOf("hdplay4u" to "HDPlay4u", "movielinkbd" to "MovieLinkBD", "banglaplex" to "BanglaPlex", "fzmovies" to "FzMovies", "anibox" to "AniBox", "pordax" to "PordaX", "movieflix" to "MovieFlix"))
     suspend fun suggest(query: String, source: ContentSource, safeMode: Boolean, lang: String = "en") = emptyList<String>()
     suspend fun quickSuggestPrimaryMovies(query: String, safeMode: Boolean, lang: String = "en") = loadClass6Titles(query).take(8)
     suspend fun quickSuggestSecondaryMovies(query: String, safeMode: Boolean) = emptyList<MediaItem>()
@@ -83,10 +83,13 @@ class Class6ApiClient(val subtitleCacheDir: File? = null) {
         val resolved = resolveItem(item)
         if (resolved.isYouTube()) return youtube.buildStreams(resolved) to emptyList()
         if (resolved.class6Ref().isBlank()) return emptyList<StreamOption>() to emptyList()
+        movieProviderPlayer(resolved, if (isMovie) 0 else episode)?.let { url ->
+            return listOf(StreamOption("class6-browser", "Provider player", "Web", url, format = "EXTERNAL")) to emptyList()
+        }
         val (streams, captions) = resolveClass6Playback(resolved, if (isMovie) 0 else season.coerceAtLeast(1), if (isMovie) 0 else episode.coerceAtLeast(1))
         return streams.mapIndexed { index, video -> StreamOption(
             id = "class6-$index", label = video.label, quality = video.label, url = video.url,
-            format = when { video.hls -> "HLS"; video.dash -> "DASH"; else -> "" }
+            format = when { video.hls -> "HLS"; video.dash -> "DASH"; else -> "" }, headers = video.headers
         ) } to captions
     }
 
