@@ -1,0 +1,6 @@
+error_log
+**/error_log
+*.log
+.git
+.git/**
+node_modules

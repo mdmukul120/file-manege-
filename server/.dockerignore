@@ -1,0 +1,5 @@
+error_log
+**/error_log
+*.log
+.git
+node_modules
