@@ -37,6 +37,9 @@ concurrency:
 jobs:
   sync-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      # secrets context is not allowed in step if conditions; use a boolean flag.
+      HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -61,7 +64,7 @@ jobs:
           fi
 
       - name: Deploy to Vercel (production)
-        if: ${{ secrets.VERCEL_TOKEN != '' }}
+        if: ${{ env.HAS_VERCEL_TOKEN == 'true' }}
         working-directory: server
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
