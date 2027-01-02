@@ -13,3 +13,5 @@ Build with JDK 17 and Android SDK Platform 36:
 ```
 
 The **Android APK** workflow verifies the APK signature and uploads `Mukul-Flix-debug`. The APK supports Android 7.0 or newer. A CI debug signature is not a stable update key; if Android detects a different signature on an existing standalone installation, uninstalling it first deletes its app data.
+
+In 1.6, Profile → Extension catalogs reads the two ZeroStream manifests as metadata only. It does not download or execute `.zs` packages. Use existing Home/Search for the built-in MovieLinkBD integration.

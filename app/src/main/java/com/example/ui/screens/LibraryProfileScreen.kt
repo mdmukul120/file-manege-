@@ -301,6 +301,7 @@ fun LibraryProfileScreen(
                 }
 
                 Text("Developer · Mukul Ahmed", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                ExtensionCatalogButton()
             }
         }
 
